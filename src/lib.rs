@@ -6,7 +6,8 @@ use pyo3::PyAny;
 use std::error::Error;
 
 use numpy::{
-    IntoPyArray, PyArray1, PyArrayDyn, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3,
+    IntoPyArray, PyArray1, PyArray2, PyArrayDyn, PyReadonlyArray1, PyReadonlyArray2,
+    PyReadonlyArray3,
 };
 use pyo3::conversion::FromPyObject;
 use pyo3::prelude::{pymodule, PyModule, PyResult, Python};
@@ -48,6 +49,20 @@ fn rust_dtw(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
             select_distance(&distance_mode).unwrap(),
             &distance_mode,
         )
+    }
+
+    #[pyfn(m, "ind2tril")]
+    fn ind2tril_py(ind: f32) -> (f32, f32) {
+        ind2tril(ind)
+    }
+
+    #[pyfn(m, "vec_to_sym_mat")]
+    fn vec_to_sym_mat_py<'py>(
+        py: Python<'py>,
+        vec: PyReadonlyArray1<'_, f64>,
+        dim: usize,
+    ) -> PyResult<&'py PyArray2<f64>> {
+        Ok(vec_to_sym_mat(vec.as_array().view(), dim).into_pyarray(py))
     }
 
     /// Dynamic time warping distance between 2 1D matricies
@@ -199,7 +214,7 @@ fn rust_dtw(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
             let mut sym: Array3<f64> = Array3::zeros((n_subjects, n_features, n_features));
             for (idx, mut segment) in sym.axis_iter_mut(Axis(0)).enumerate() {
                 segment += &vec_to_sym_mat(
-                    &result[vec_len * idx..vec_len * (idx + 1)].to_vec(),
+                    &result[vec_len * idx..vec_len * (idx + 1)],
                     n_features,
                 );
             }
@@ -213,7 +228,7 @@ fn rust_dtw(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
         (i, j)
     }
 
-    pub fn vec_to_sym_mat(vec: &Vec<f64>, dim: usize) -> Array2<f64> {
+    pub fn vec_to_sym_mat(vec: &[f64], dim: usize) -> Array2<f64> {
         let mut full: Array2<f64> = Array2::zeros((dim, dim));
         for (k, entry) in vec.iter().enumerate() {
             let (i_l, j_l) = ind2tril(k as f32);
